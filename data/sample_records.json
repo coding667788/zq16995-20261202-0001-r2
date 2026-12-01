@@ -1,0 +1,83 @@
+{
+  "meta": {
+    "name": "隔离数据通道乱序防重放审计-验收数据集",
+    "constraints": {"max_channels": 4, "max_records": 24, "max_window_cells": 12, "allowed_moduli": [8, 16]},
+    "scenarios": [
+      "CH-A 乱序补入与重复拒绝（M=16, W=11）",
+      "CH-B 低位边界回绕与回绕后重复（M=8, W=7）",
+      "CH-C 密钥代次轮换：新代激活前拒绝、旧代结束刻度关闭、低位同名跨代窗不继承（M=16, W=11）",
+      "CH-D 两个完整序号解释并存：歧义保留且窗口不移动（M=8, W=10）",
+      "CH-A 越界项与完整性失败项记录原窗和原因",
+      "event_no=24 为确认事件"
+    ]
+  },
+  "channels": [
+    {
+      "channel": "CH-A",
+      "modulus": 16,
+      "back": 6,
+      "forward": 4,
+      "generations": [
+        {"generation": 1, "activated_tick": 0, "ended_before_tick": null}
+      ]
+    },
+    {
+      "channel": "CH-B",
+      "modulus": 8,
+      "back": 3,
+      "forward": 3,
+      "generations": [
+        {"generation": 1, "activated_tick": 0, "ended_before_tick": null}
+      ]
+    },
+    {
+      "channel": "CH-C",
+      "modulus": 16,
+      "back": 5,
+      "forward": 5,
+      "generations": [
+        {"generation": 1, "activated_tick": 0, "ended_before_tick": 80},
+        {"generation": 2, "activated_tick": 50, "ended_before_tick": null}
+      ]
+    },
+    {
+      "channel": "CH-D",
+      "modulus": 8,
+      "back": 7,
+      "forward": 2,
+      "generations": [
+        {"generation": 1, "activated_tick": 0, "ended_before_tick": null}
+      ]
+    }
+  ],
+  "records": [
+    {"event_no": 1,  "kind": "datagram", "channel": "CH-A", "generation": 1, "low_seq": 5,  "tick": 10, "integrity_ok": true,  "note": "CH-A 首条，基准 full=5"},
+    {"event_no": 2,  "kind": "datagram", "channel": "CH-A", "generation": 1, "low_seq": 8,  "tick": 11, "integrity_ok": true,  "note": "前进到 full=8，H 推进、位图滑动"},
+    {"event_no": 3,  "kind": "datagram", "channel": "CH-A", "generation": 1, "low_seq": 3,  "tick": 12, "integrity_ok": true,  "note": "乱序补入 full=3 的空洞"},
+    {"event_no": 4,  "kind": "datagram", "channel": "CH-A", "generation": 1, "low_seq": 6,  "tick": 13, "integrity_ok": true,  "note": "乱序补入 full=6 的空洞"},
+    {"event_no": 5,  "kind": "datagram", "channel": "CH-A", "generation": 1, "low_seq": 3,  "tick": 14, "integrity_ok": true,  "note": "重复 low=3/full=3，位图已置位 -> 重复拒绝"},
+
+    {"event_no": 6,  "kind": "datagram", "channel": "CH-B", "generation": 1, "low_seq": 4,  "tick": 20, "integrity_ok": true,  "note": "CH-B(M=8) 首条 full=4"},
+    {"event_no": 7,  "kind": "datagram", "channel": "CH-B", "generation": 1, "low_seq": 6,  "tick": 21, "integrity_ok": true,  "note": "full=6"},
+    {"event_no": 8,  "kind": "datagram", "channel": "CH-B", "generation": 1, "low_seq": 7,  "tick": 22, "integrity_ok": true,  "note": "到达模数边界前 H=7"},
+    {"event_no": 9,  "kind": "datagram", "channel": "CH-B", "generation": 1, "low_seq": 0,  "tick": 23, "integrity_ok": true,  "note": "低位回绕：唯一解释 full=8"},
+    {"event_no": 10, "kind": "datagram", "channel": "CH-B", "generation": 1, "low_seq": 0,  "tick": 24, "integrity_ok": true,  "note": "回绕后重放 low=0/full=8 -> 重复拒绝"},
+
+    {"event_no": 11, "kind": "datagram", "channel": "CH-C", "generation": 1, "low_seq": 3,  "tick": 30, "integrity_ok": true,  "note": "旧代 g1 首条 full=3"},
+    {"event_no": 12, "kind": "datagram", "channel": "CH-C", "generation": 1, "low_seq": 8,  "tick": 40, "integrity_ok": true,  "note": "旧代 g1 full=8"},
+    {"event_no": 13, "kind": "datagram", "channel": "CH-C", "generation": 2, "low_seq": 3,  "tick": 48, "integrity_ok": true,  "note": "新代 g2 激活刻度=50，t=48 尚未激活 -> 拒绝"},
+    {"event_no": 14, "kind": "datagram", "channel": "CH-C", "generation": 2, "low_seq": 3,  "tick": 55, "integrity_ok": true,  "note": "g2 已激活；低位同名 3 与 ev11 跨代，但窗互不继承 -> 接受"},
+    {"event_no": 15, "kind": "datagram", "channel": "CH-C", "generation": 2, "low_seq": 8,  "tick": 60, "integrity_ok": true,  "note": "g2 full=8，独立位图"},
+    {"event_no": 16, "kind": "datagram", "channel": "CH-C", "generation": 2, "low_seq": 3,  "tick": 62, "integrity_ok": true,  "note": "g2 内重复 low=3 -> 重复拒绝（证明 g2 自己的位图生效）"},
+    {"event_no": 17, "kind": "datagram", "channel": "CH-C", "generation": 1, "low_seq": 13, "tick": 85, "integrity_ok": true,  "note": "旧代结束刻度=80，t=85 >= 80 -> 已结束拒绝"},
+
+    {"event_no": 18, "kind": "datagram", "channel": "CH-D", "generation": 1, "low_seq": 2,  "tick": 90, "integrity_ok": true,  "note": "CH-D(M=8,back=7,fwd=2) 建立 H=2"},
+    {"event_no": 19, "kind": "datagram", "channel": "CH-D", "generation": 1, "low_seq": 4,  "tick": 91, "integrity_ok": true,  "note": "H 前进到 4"},
+    {"event_no": 20, "kind": "datagram", "channel": "CH-D", "generation": 1, "low_seq": 6,  "tick": 92, "integrity_ok": true,  "note": "H 前进到 6"},
+    {"event_no": 21, "kind": "datagram", "channel": "CH-D", "generation": 1, "low_seq": 0,  "tick": 93, "integrity_ok": true,  "note": "带[0,9]内含候选 full=0 与 full=8 两个解释 -> 歧义，H/位图不动"},
+
+    {"event_no": 22, "kind": "datagram", "channel": "CH-A", "generation": 1, "low_seq": 15, "tick": 94, "integrity_ok": true,  "note": "CH-A 当前带[2,12]，low=15 候选 15/31 均在带外 -> 越界拒绝并记录原窗"},
+    {"event_no": 23, "kind": "datagram", "channel": "CH-A", "generation": 1, "low_seq": 5,  "tick": 95, "integrity_ok": false, "note": "完整性核验失败项 -> 完整性拒绝，不触碰窗口，记录原窗"},
+    {"event_no": 24, "kind": "confirmation", "channel": "CH-C", "generation": 2, "tick": 96, "ref_event_no": 14, "note": "确认事件：确认 ev14（g2 首条接受），按事件号幂等登记"}
+  ]
+}
